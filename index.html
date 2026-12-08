@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Number Hunt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #14122b;
+    --card: #211e47;
+    --line: #36326b;
+    --text: #f4f2ff;
+    --muted: #b3aedc;
+    --sun: #ffc83d;
+    --cold: #3dc6ff;
+    --hot: #ff4d5e;
+    --mint: #5af0b0;
+    --glow: #3dc6ff;
+    --display: "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
+    --body: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 15% 0%, #3a2f8f55, transparent 45%),
+      radial-gradient(circle at 90% 100%, #ff4d5e33, transparent 40%),
+      var(--ink);
+    color: var(--text);
+    font: 500 1.05rem/1.5 var(--body);
+    display: flex; justify-content: center;
+    padding: 28px 16px 48px;
+  }
+  main { width: 100%; max-width: 560px; }
+  h1 {
+    font: 800 clamp(2.6rem, 11vw, 3.8rem)/1 var(--display);
+    margin: 0 0 6px; letter-spacing: -0.02em;
+    background: linear-gradient(90deg, var(--cold), var(--sun), var(--hot));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .tagline { margin: 0 0 22px; color: var(--muted); }
+
+  .card {
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: 22px;
+    padding: 22px;
+    transition: border-color .4s, box-shadow .4s;
+  }
+  #game.card { border-color: var(--glow); box-shadow: 0 0 40px -12px var(--glow); }
+  h2 { font: 800 1.4rem/1.2 var(--display); margin: 0 0 12px; }
+  ol { margin: 0 0 20px; padding-left: 1.3em; }
+  li { margin-bottom: 6px; }
+  [hidden] { display: none !important; }
+
+  button {
+    font: 800 1.05rem var(--display);
+    border: 0; border-radius: 14px; padding: 12px 22px; cursor: pointer;
+    transition: transform .12s, filter .2s;
+  }
+  button:hover { filter: brightness(1.1); }
+  button:active { transform: scale(.95); }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+  .primary { background: var(--sun); color: #2a2100; }
+  .ghost { background: transparent; color: var(--text); border: 2px solid var(--line); }
+
+  /* ---- the range track ---- */
+  .range-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .range-label strong { font: 800 1.5rem var(--display); color: var(--sun); }
+  .track { position: relative; height: 18px; border-radius: 99px; background: #14122b; border: 2px solid var(--line); margin: 6px 4px 4px; }
+  .window {
+    position: absolute; top: -2px; bottom: -2px; left: 0; width: 100%;
+    border-radius: 99px; background: linear-gradient(90deg, var(--cold), var(--sun), var(--hot));
+    opacity: .85; transition: left .6s cubic-bezier(.3,1.3,.5,1), width .6s cubic-bezier(.3,1.3,.5,1);
+  }
+  .dot {
+    position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+    border-radius: 50%; border: 3px solid #14122b; animation: drop .5s cubic-bezier(.3,1.6,.5,1);
+  }
+  .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: .85rem; margin: 0 2px 16px; }
+
+  /* ---- feedback ---- */
+  #feedback {
+    min-height: 3.6em; border-radius: 14px; padding: 10px 14px; margin-bottom: 14px;
+    background: #14122b; border: 2px solid var(--line); font-weight: 700;
+  }
+  #feedback .big { display: block; font: 800 1.6rem/1.2 var(--display); }
+  #feedback.pop { animation: pop .35s ease; }
+  #feedback.shake { animation: shake .4s ease; border-color: var(--hot); }
+  #feedback.win { border-color: var(--mint); }
+  #feedback.win .big { color: var(--mint); }
+
+  form { display: flex; gap: 10px; }
+  input {
+    flex: 1; min-width: 0; font: 800 1.5rem var(--display); text-align: center;
+    color: var(--text); background: #14122b; border: 2px solid var(--line); border-radius: 14px; padding: 8px;
+  }
+  input:disabled, button:disabled { opacity: .5; cursor: not-allowed; }
+
+  .stats { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; gap: 10px; flex-wrap: wrap; }
+  .attempts { font: 800 1.1rem var(--display); }
+  .attempts span { display: inline-block; min-width: 1.4em; padding: 0 8px; background: var(--line); border-radius: 10px; text-align: center; }
+  .attempts span.bump { animation: pop .35s ease; }
+  #history { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; min-height: 34px; }
+  .chip { padding: 2px 12px; border-radius: 99px; font: 800 .95rem var(--display); color: #14122b; animation: pop .35s ease; }
+
+  /* ---- level picker, tools, best score ---- */
+  .pick { margin: 0 0 8px; }
+  .levels { display: flex; gap: 8px; margin: 0 0 20px; }
+  .level { flex: 1; padding: 10px 6px; background: #14122b; color: var(--text); border: 2px solid var(--line); line-height: 1.2; }
+  .level small { display: block; margin-top: 2px; font: 600 .75rem var(--body); color: var(--muted); }
+  .level.on { border-color: var(--sun); box-shadow: 0 0 0 2px var(--sun) inset; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; }
+  .best { color: var(--muted); font-size: .95rem; }
+  .icon { padding: 8px 14px; }
+
+  .confetti { position: fixed; top: -12px; width: 10px; height: 14px; z-index: 9; pointer-events: none; animation: fall linear forwards; }
+
+  @keyframes pop   { 0% { transform: scale(.88); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+  @keyframes drop  { from { transform: translateY(-26px) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes fall  { to { transform: translateY(105vh) rotate(720deg); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Number Hunt</h1>
+  <p class="tagline">I'm thinking of a number. Can you find it?</p>
+
+  <!-- Instructions (shown before the game begins) -->
+  <section id="intro" class="card">
+    <h2>How to play</h2>
+    <ol>
+      <li>Choose a level. I pick a secret number inside its range.</li>
+      <li>Type your guess and press <b>Guess</b>.</li>
+      <li>I'll say <b>Too High!</b> or <b>Too Low!</b>, and the colored bar shrinks to the numbers still possible.</li>
+      <li>The color of the game tells you how close you are: blue is cold, red is hot.</li>
+      <li>You only get a few tries. The <b>Hint</b> button tells you if the number is odd or even, but it costs one try.</li>
+      <li>Find the number in as few attempts as you can.</li>
+    </ol>
+    <p class="pick"><b>Choose a level</b></p>
+    <div class="levels">
+      <button type="button" class="level" data-level="easy">Easy<small>1 to 50, 10 tries</small></button>
+      <button type="button" class="level" data-level="medium">Medium<small>1 to 100, 9 tries</small></button>
+      <button type="button" class="level" data-level="hard">Hard<small>1 to 500, 11 tries</small></button>
+    </div>
+    <button id="start" class="primary">Start game</button>
+  </section>
+
+  <!-- The game -->
+  <section id="game" class="card" hidden>
+    <div class="range-label">
+      <span>The number is between</span>
+      <strong id="rangeText">1 and 100</strong>
+    </div>
+    <div class="track" id="track" aria-hidden="true"><div class="window" id="window"></div></div>
+    <div class="ends"><span>1</span><span id="maxLabel">100</span></div>
+
+    <div id="feedback" role="status" aria-live="polite"><span class="big">Make your first guess!</span></div>
+
+    <form id="form" novalidate>
+      <input id="guess" type="text" inputmode="numeric" autocomplete="off" placeholder="?" aria-label="Your guess">
+      <button id="submit" class="primary" type="submit">Guess</button>
+    </form>
+
+    <div class="stats">
+      <div class="attempts">Attempts <span id="attempts">0</span></div>
+      <div class="tools">
+        <button id="hint" class="ghost" type="button">Hint</button>
+        <button id="restart" class="ghost" type="button">Restart game</button>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="best" id="best">Best: none yet</div>
+      <div class="tools">
+        <button id="levelBtn" class="ghost" type="button">Change level</button>
+        <button id="mute" class="ghost icon" type="button" aria-label="Sound on">🔊</button>
+      </div>
+    </div>
+    <div id="history" aria-label="Your guesses"></div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const MIN = 1;
+  const NAMES = { easy: "Easy", medium: "Medium", hard: "Hard" };
+  let gameId = null, over = false, hintUsed = false;
+  let level = "medium", max = 100, maxAttempts = 9, used = 0;
+
+  // Saved settings (best scores, mute). Safe if storage is blocked.
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  let muted = store.get("numberhunt-muted") === "1";
+
+  const heatColor = h => `hsl(${Math.round(210 - 210 * h)} 95% 60%)`;
+  const heatWord = h => h > .85 ? "Burning hot" : h > .6 ? "Hot" : h > .35 ? "Warm" : h > .15 ? "Cool" : "Freezing";
+  const pct = n => (n - MIN) / (max - MIN) * 100;
+
+  // ---------- Sound effects (made with the browser, no files needed) ----------
+  let audio;
+  function tone(freq, dur = .15, delay = 0, type = "sine") {
+    if (muted) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain();
+      const t = audio.currentTime + delay;
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(.0001, t);
+      g.gain.exponentialRampToValueAtTime(.2, t + .02);
+      g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      o.connect(g); g.connect(audio.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch (e) {}
+  }
+  const sounds = {
+    low:   () => tone(330, .18),
+    high:  () => tone(520, .18),
+    error: () => tone(150, .2, 0, "square"),
+    hint:  () => { tone(660, .1); tone(880, .12, .1); },
+    win:   () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, i * .12)),
+    lose:  () => [392, 330, 262].forEach((f, i) => tone(f, .3, i * .18, "triangle"))
+  };
+  function drawMute() {
+    $("mute").textContent = muted ? "🔇" : "🔊";
+    $("mute").setAttribute("aria-label", muted ? "Sound off" : "Sound on");
+  }
+
+  // ---------- Game engine ----------
+  // Uses the Java server when it is running. Otherwise (for example on GitHub Pages)
+  // the same game rules run here in JavaScript, so the game still works.
+  let useServer = true;
+  const localGames = {};
+  const LOCAL_LEVELS = { easy: [50, 10], medium: [100, 9], hard: [500, 11] };
+
+  async function call(path) {
+    if (path.startsWith("/api/new")) {          // a new game decides which mode to use
+      try {
+        const res = await fetch(path, { method: "POST" });
+        const type = res.headers.get("content-type") || "";
+        if (!res.ok || !type.includes("json")) throw new Error("no Java server");
+        useServer = true;
+        return await res.json();
+      } catch (e) {
+        useServer = false;
+      }
+    }
+    if (useServer) {
+      const res = await fetch(path, { method: "POST" });
+      return res.json();
+    }
+    return localCall(path);
+  }
+
+  // JavaScript copy of the Java game rules (same levels, hints and results)
+  function localCall(path) {
+    const url = new URL(path, "http://local");
+    const p = url.searchParams;
+    const invalid = message => ({ result: "invalid", message });
+
+    if (url.pathname === "/api/new") {
+      const [m, tries] = LOCAL_LEVELS[p.get("level")] || LOCAL_LEVELS.medium;
+      const id = String(Math.random()).slice(2) + Date.now();
+      localGames[id] = {
+        max: m, maxAttempts: tries, secret: Math.floor(Math.random() * m) + 1,
+        attempts: 0, low: 1, high: m, won: false, lost: false, hintUsed: false
+      };
+      return { id, min: 1, max: m, maxAttempts: tries };
+    }
+
+    const g = localGames[p.get("id")];
+    if (!g) return invalid("Game not found. Press Restart game.");
+    if (g.won || g.lost) return invalid("This game is over. Press Restart game to play again.");
+
+    if (url.pathname === "/api/hint") {
+      if (g.hintUsed) return invalid("You already used your hint.");
+      if (g.maxAttempts - g.attempts < 2) return invalid("Not enough tries left for a hint.");
+      g.attempts++; g.hintUsed = true;
+      return { result: "hint", parity: g.secret % 2 === 0 ? "even" : "odd", attempts: g.attempts };
+    }
+
+    // /api/guess
+    const raw = (p.get("value") || "").trim();
+    if (!/^\d+$/.test(raw)) return invalid("Enter a whole number, like 42.");
+    const v = Number(raw);
+    if (v < 1 || v > g.max) return invalid(`Pick a number from 1 to ${g.max}.`);
+
+    g.attempts++;
+    let result;
+    if (v === g.secret) {
+      g.won = true; g.low = v; g.high = v;
+      result = "correct";
+    } else {
+      if (v < g.secret) g.low = Math.max(g.low, v + 1);
+      else g.high = Math.min(g.high, v - 1);
+      if (g.attempts >= g.maxAttempts) { g.lost = true; result = "lost"; }
+      else result = v < g.secret ? "low" : "high";
+    }
+    const heat = Math.pow(1 - Math.abs(v - g.secret) / (g.max - 1), 3);
+    const out = { result, attempts: g.attempts, low: g.low, high: g.high, heat };
+    if (result === "lost") out.secret = g.secret;
+    return out;
+  }
+
+  // ---------- Levels and best score ----------
+  function pickLevel(l) {
+    level = l;
+    document.querySelectorAll(".level").forEach(b => b.classList.toggle("on", b.dataset.level === l));
+  }
+  const bestKey = () => "numberhunt-best-" + level;
+  function showBest() {
+    const b = store.get(bestKey());
+    $("best").textContent = b ? `Best on ${NAMES[level]}: ${b} attempts` : `Best on ${NAMES[level]}: none yet`;
+  }
+
+  // ---------- Game ----------
+  async function startGame() {
+    try {
+      const data = await call(`/api/new?level=${level}`);
+      gameId = data.id; max = data.max; maxAttempts = data.maxAttempts;
+    } catch (e) {
+      alert("Something went wrong starting the game. Please reload the page.");
+      return;
+    }
+    over = false; hintUsed = false;
+    $("intro").hidden = true; $("game").hidden = false;
+    document.querySelectorAll(".dot").forEach(d => d.remove());
+    $("history").innerHTML = "";
+    $("maxLabel").textContent = max;
+    $("guess").value = ""; $("guess").disabled = false; $("submit").disabled = false;
+    document.documentElement.style.setProperty("--glow", "#3dc6ff");
+    setAttempts(0);
+    setRange(MIN, max);
+    showFeedback(`Guess a number from 1 to ${max}.`, `You have ${maxAttempts} tries.`, "");
+    showBest();
+    updateHint();
+    $("guess").focus();
+  }
+
+  function setAttempts(n) {
+    used = n;
+    const el = $("attempts");
+    el.textContent = `${n} / ${maxAttempts}`;
+    el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
+  }
+
+  function updateHint() {
+    $("hint").disabled = over || hintUsed || maxAttempts - used < 2;
+  }
+
+  function setRange(low, high) {
+    $("window").style.left = pct(low) + "%";
+    $("window").style.width = Math.max(pct(high) - pct(low), 1.5) + "%";
+    $("rangeText").textContent = low === high ? String(low) : `${low} and ${high}`;
+  }
+
+  function showFeedback(big, small, cls) {
+    const box = $("feedback");
+    box.className = cls;
+    box.innerHTML = `<span class="big"></span><span class="small"></span>`;
+    box.querySelector(".big").textContent = big;
+    box.querySelector(".small").textContent = small;
+    void box.offsetWidth;
+    if (cls !== "win") box.classList.add(cls === "shake" ? "shake" : "pop");
+    else box.classList.add("win", "pop");
+  }
+
+  function bad(big, small) {
+    sounds.error();
+    showFeedback(big, small, "shake");
+  }
+
+  function finish() {
+    over = true;
+    $("guess").disabled = true; $("submit").disabled = true;
+    updateHint();
+  }
+
+  async function onSubmit(event) {
+    event.preventDefault();
+    if (over) return;
+
+    // Input validation (the game engine checks again too)
+    const raw = $("guess").value.trim();
+    if (raw === "") return bad("Type a number first.", `Enter a whole number from 1 to ${max}.`);
+    if (!/^\d+$/.test(raw)) return bad("That's not a whole number.", "Use digits only, like 42.");
+    const n = Number(raw);
+    if (n < MIN || n > max) return bad("Out of range.", `Pick a number from 1 to ${max}.`);
+
+    let data;
+    try { data = await call(`/api/guess?id=${gameId}&value=${n}`); }
+    catch (e) { return bad("Can't reach the server.", "Is GameServer still running?"); }
+
+    if (data.result === "invalid") return bad("Check your guess.", data.message);
+
+    const color = heatColor(data.heat);
+    setAttempts(data.attempts);
+    document.documentElement.style.setProperty("--glow", color);
+
+    const chip = document.createElement("span");
+    chip.className = "chip"; chip.textContent = n; chip.style.background = color;
+    $("history").appendChild(chip);
+
+    const dot = document.createElement("div");
+    dot.className = "dot"; dot.style.left = pct(n) + "%"; dot.style.background = color;
+    $("track").appendChild(dot);
+    setRange(data.low, data.high);
+
+    const left = maxAttempts - data.attempts;
+    const tail = left === 1 ? "Last attempt!" : `${left} attempts left.`;
+
+    if (data.result === "low") {
+      sounds.low();
+      showFeedback("Too Low!", `${heatWord(data.heat)}. Try a higher number. ${tail}`, "pop");
+    }
+    if (data.result === "high") {
+      sounds.high();
+      showFeedback("Too High!", `${heatWord(data.heat)}. Try a lower number. ${tail}`, "pop");
+    }
+    if (data.result === "correct") {
+      finish();
+      const best = Number(store.get(bestKey()));
+      let note = "";
+      if (!best || data.attempts < best) { store.set(bestKey(), data.attempts); note = " New best score!"; }
+      showBest();
+      const word = data.attempts === 1 ? "attempt" : "attempts";
+      showFeedback("Congratulations! You guessed correctly!", `You found it in ${data.attempts} ${word}.${note}`, "win");
+      sounds.win();
+      confetti();
+    }
+    if (data.result === "lost") {
+      finish();
+      sounds.lose();
+      showFeedback("Out of attempts!", `The number was ${data.secret}. Press Restart game to try again.`, "shake");
+    }
+    $("guess").value = "";
+    if (!over) $("guess").focus();
+  }
+
+  async function onHint() {
+    if (over || hintUsed) return;
+    let data;
+    try { data = await call(`/api/hint?id=${gameId}`); }
+    catch (e) { return bad("Can't reach the server.", "Is GameServer still running?"); }
+    if (data.result === "invalid") return bad("No hint available.", data.message);
+
+    hintUsed = true;
+    setAttempts(data.attempts);
+    updateHint();
+    sounds.hint();
+    showFeedback(`Hint: the number is ${data.parity}.`, "That cost you one attempt.", "pop");
+    $("guess").focus();
+  }
+
+  function confetti() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const colors = ["#3dc6ff", "#ffc83d", "#ff4d5e", "#5af0b0", "#ffffff"];
+    for (let i = 0; i < 50; i++) {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = 1.8 + Math.random() * 1.8 + "s";
+      c.style.animationDelay = Math.random() * .5 + "s";
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 4500);
+    }
+  }
+
+  document.querySelectorAll(".level").forEach(b => b.addEventListener("click", () => pickLevel(b.dataset.level)));
+  $("start").addEventListener("click", startGame);
+  $("restart").addEventListener("click", startGame);
+  $("hint").addEventListener("click", onHint);
+  $("levelBtn").addEventListener("click", () => { $("game").hidden = true; $("intro").hidden = false; });
+  $("mute").addEventListener("click", () => { muted = !muted; store.set("numberhunt-muted", muted ? "1" : "0"); drawMute(); });
+  $("form").addEventListener("submit", onSubmit);
+
+  pickLevel("medium");
+  drawMute();
+</script>
+</body>
+</html>
